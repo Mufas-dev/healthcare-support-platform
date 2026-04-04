@@ -2,6 +2,8 @@
 
 A lightweight full-stack web app for NGOs: **patients** and **volunteers** submit a form, the backend generates a short **AI-style summary** for triage, and a **dashboard** lists submissions with filters. Built for internships, assignments, and portfolio demos.
 
+**Live site:** [healthcare-support-platform.vercel.app](https://healthcare-support-platform.vercel.app/) · [Dashboard](https://healthcare-support-platform.vercel.app/dashboard)
+
 ---
 
 ## Contents
@@ -164,7 +166,9 @@ The API uses the **`cors`** package with explicit `GET`, `POST`, and `OPTIONS`, 
 2. **Vercel — frontend**  
    Import repo → **Root Directory:** `frontend` → add **`VITE_API_BASE`** = your Render URL (no trailing slash) for Production (and Preview if needed) → deploy.
 
-3. **Optional:** On Render, set **`ALLOWED_ORIGINS`** to your Vercel URL(s).
+3. **Optional:** On Render, set **`ALLOWED_ORIGINS`** to **`https://healthcare-support-platform.vercel.app`** (no trailing slash) if you use a strict CORS allowlist.
+
+**Deployed frontend:** [https://healthcare-support-platform.vercel.app/](https://healthcare-support-platform.vercel.app/) — ensure **`VITE_API_BASE`** on Vercel points at your live Render API. Redeploy the frontend after changing env vars.
 
 Free Render tiers **sleep** when idle; first request after sleep may take **~30–60 seconds**.
 
@@ -186,10 +190,14 @@ Free Render tiers **sleep** when idle; first request after sleep may take **~30�
 
 ## Live demo & screenshots
 
-**Live URL:** _your Vercel deployment_  
-**API:** _same as `VITE_API_BASE` (e.g. Render URL)_
+| | Link |
+|---|------|
+| **Frontend (Vercel)** | [https://healthcare-support-platform.vercel.app/](https://healthcare-support-platform.vercel.app/) |
+| **Dashboard** | [https://healthcare-support-platform.vercel.app/dashboard](https://healthcare-support-platform.vercel.app/dashboard) |
 
-**Screenshots:** _Add 2–4 images: landing + form, summary after submit, dashboard._
+The hosted UI is verified to load the intake form, AI summary panel, and FAQ chatbot. The **backend API** should be set as **`VITE_API_BASE`** on Vercel (e.g. your [Render](https://render.com) service URL) so form submit and live dashboard data work in production.
+
+**Screenshots:** _Optional: add 2–4 images (landing + form, summary after submit, dashboard) to your repo or portfolio._
 
 ---
 
