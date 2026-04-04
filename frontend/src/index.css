@@ -1,0 +1,125 @@
+@import "tailwindcss";
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+}
+
+.gradient-bg {
+  background-image: radial-gradient(circle at top, rgba(59, 130, 246, 0.14), transparent 52%),
+    radial-gradient(circle at bottom, rgba(16, 185, 129, 0.1), transparent 52%);
+}
+
+.dark .gradient-bg {
+  background-image: radial-gradient(circle at top, rgba(59, 130, 246, 0.35), transparent 55%),
+    radial-gradient(circle at bottom, rgba(16, 185, 129, 0.25), transparent 55%);
+}
+
+.glass-panel {
+  @apply bg-white/80 dark:bg-slate-900/70 border border-slate-200/70 dark:border-slate-700/70 shadow-xl shadow-slate-900/5 backdrop-blur-xl;
+}
+
+.chip {
+  @apply inline-flex items-center gap-1 rounded-full border border-slate-200/70 dark:border-slate-700/80 bg-white/80 dark:bg-slate-900/80 px-3 py-1 text-xs font-medium text-slate-700 dark:text-slate-200;
+}
+
+.btn-primary {
+  @apply inline-flex items-center justify-center rounded-full bg-sky-600 px-5 py-2.5 text-sm font-semibold text-white shadow-lg shadow-sky-500/30 transition hover:bg-sky-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400 focus-visible:ring-offset-2 focus-visible:ring-offset-slate-950;
+}
+
+/* Form controls — readable in light & dark */
+.input-mh {
+  @apply w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-sm text-slate-900 shadow-sm transition placeholder:text-slate-400 hover:border-slate-400 focus:border-sky-500 focus:outline-none focus:ring-2 focus:ring-sky-500/30 dark:border-slate-600 dark:bg-slate-950/80 dark:text-slate-50 dark:placeholder:text-slate-500 dark:hover:border-sky-500/40 dark:focus:border-sky-400 dark:focus:ring-sky-500/40;
+}
+
+.btn-submit {
+  @apply inline-flex w-full items-center justify-center gap-2 rounded-xl bg-sky-600 px-8 py-3.5 text-sm font-semibold text-white shadow-md shadow-sky-600/25 transition hover:bg-sky-500 hover:shadow-lg hover:shadow-sky-500/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400 focus-visible:ring-offset-2 focus-visible:ring-offset-white disabled:cursor-not-allowed disabled:opacity-65 dark:focus-visible:ring-offset-slate-950 sm:w-auto sm:min-w-[220px];
+}
+
+.btn-outline {
+  @apply inline-flex items-center justify-center rounded-full border border-slate-300/80 bg-white/70 px-5 py-2.5 text-sm font-semibold text-slate-800 shadow-sm transition hover:border-sky-400 hover:text-sky-700 dark:border-slate-700 dark:bg-slate-900/70 dark:text-slate-100 dark:hover:border-sky-500;
+}
+
+.card-hover {
+  @apply transition duration-300 hover:-translate-y-1 hover:shadow-xl hover:shadow-sky-500/10;
+}
+
+/* Premium micro-animations */
+@keyframes mh-float {
+  0% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-6px);
+  }
+  100% {
+    transform: translateY(0px);
+  }
+}
+
+@keyframes mh-shimmer {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(100%);
+  }
+}
+
+@keyframes mh-in {
+  0% {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0px);
+  }
+}
+
+.mh-float {
+  animation: mh-float 4.5s ease-in-out infinite;
+}
+
+.mh-animate-in {
+  animation: mh-in 0.35s ease-out both;
+}
+
+.mh-skeleton {
+  position: relative;
+  overflow: hidden;
+  background: rgba(148, 163, 184, 0.18);
+}
+
+.mh-skeleton::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, transparent, rgba(56, 189, 248, 0.35), transparent);
+  transform: translateX(-100%);
+  animation: mh-shimmer 1.1s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mh-float {
+    animation: none;
+  }
+  .mh-animate-in {
+    animation: none;
+  }
+  .mh-skeleton::after {
+    animation: none;
+  }
+}
