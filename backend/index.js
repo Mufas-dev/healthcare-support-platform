@@ -81,7 +81,28 @@ function writeRequests(requests) {
   fs.writeFileSync(DATA_FILE, JSON.stringify(requests, null, 2));
 }
 
-app.use(cors());
+/** Comma-separated list, e.g. https://app.vercel.app,http://localhost:5173 — if unset, all origins allowed. */
+function parseAllowedOrigins() {
+  const raw = process.env.ALLOWED_ORIGINS;
+  if (!raw || typeof raw !== 'string') return null;
+  const list = raw.split(',').map((s) => s.trim()).filter(Boolean);
+  return list.length ? list : null;
+}
+
+const allowedOrigins = parseAllowedOrigins();
+
+app.use(
+  cors({
+    origin(origin, callback) {
+      if (!origin) return callback(null, true);
+      if (!allowedOrigins) return callback(null, true);
+      if (allowedOrigins.includes(origin)) return callback(null, true);
+      callback(null, false);
+    },
+    methods: ['GET', 'POST', 'OPTIONS'],
+    allowedHeaders: ['Content-Type', 'Accept'],
+  }),
+);
 app.use(express.json());
 
 app.get('/api/health', (_req, res) => {
@@ -122,6 +143,12 @@ app.post('/api/requests', (req, res) => {
 });
 
 app.listen(PORT, () => {
-  console.log(`Mini Healthcare backend listening on port ${PORT}`);
+  console.log(`Mini Healthcare backend listening on http://localhost:${PORT}`);
+  console.log(`  GET  /api/health   GET|POST /api/requests`);
+  if (allowedOrigins?.length) {
+    console.log(`  CORS allowlist (${allowedOrigins.length}): ${allowedOrigins.join(', ')}`);
+  } else {
+    console.log('  CORS: all browser origins allowed (set ALLOWED_ORIGINS to restrict)');
+  }
 });
 

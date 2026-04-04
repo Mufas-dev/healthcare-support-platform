@@ -1,9 +1,8 @@
 import axios from 'axios';
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Activity, Clock3, Filter, Mail, Phone } from 'lucide-react';
 import type { Role } from '../components/SupportForm';
-
-const API_BASE = import.meta.env.VITE_API_BASE || 'http://localhost:4000';
+import { API_BASE } from '../config/api';
 
 interface RequestEntry {
   id: string;
@@ -18,31 +17,125 @@ interface RequestEntry {
 
 type FilterRole = 'all' | Role;
 
+const FALLBACK_ID_PREFIX = 'fallback-';
+
+/** Shown when the API errors or returns no rows so the dashboard is never empty or stuck. */
+const FALLBACK_REQUESTS: RequestEntry[] = [
+  {
+    id: `${FALLBACK_ID_PREFIX}john-doe`,
+    name: 'John Doe',
+    email: 'john@email.com',
+    phone: '+91 98765 41101',
+    role: 'patient',
+    message: 'I need help with fever',
+    summary:
+      'Patient seeking guidance on fever symptoms. Full message on file for coordinator follow-up.',
+    createdAt: new Date(Date.now() - 2 * 60 * 60 * 1000).toISOString(),
+  },
+  {
+    id: `${FALLBACK_ID_PREFIX}jane-smith`,
+    name: 'Jane Smith',
+    email: 'jane.smith@email.com',
+    phone: '+91 98765 41102',
+    role: 'volunteer',
+    message: 'I can help with weekend check-in calls for elderly patients in my area.',
+    summary:
+      'Volunteer offering phone support on weekends. Full message on file for coordinator follow-up.',
+    createdAt: new Date(Date.now() - 5 * 60 * 60 * 1000).toISOString(),
+  },
+  {
+    id: `${FALLBACK_ID_PREFIX}community-group`,
+    name: 'Community Care Group',
+    email: 'contact@communitycare.example.org',
+    phone: '',
+    role: 'volunteer',
+    message: 'We can organize medicine pickup in the downtown area for patients who cannot travel.',
+    summary:
+      'Group offering logistics / medicine pickup support. Full message on file for coordinator follow-up.',
+    createdAt: new Date(Date.now() - 26 * 60 * 60 * 1000).toISOString(),
+  },
+];
+
+function isFallbackEntry(entry: RequestEntry) {
+  return entry.id.startsWith(FALLBACK_ID_PREFIX);
+}
+
+function fallbackForFilter(role: FilterRole): RequestEntry[] {
+  if (role === 'all') return FALLBACK_REQUESTS;
+  return FALLBACK_REQUESTS.filter((r) => r.role === role);
+}
+
 export default function DashboardPage() {
   const [requests, setRequests] = useState<RequestEntry[]>([]);
   const [filterRole, setFilterRole] = useState<FilterRole>('all');
+  /** true until the latest in-flight /api/requests call finishes (success or error). */
   const [loading, setLoading] = useState(true);
+  const [showingSampleData, setShowingSampleData] = useState(false);
 
-  const fetchData = async (role: FilterRole = filterRole) => {
-    try {
-      setLoading(true);
+  /** Ignores stale responses when the user changes filter or refreshes before a prior fetch completes. */
+  const fetchGenerationRef = useRef(0);
+
+  /**
+   * Must be stable per filterRole only. A non-memoized fetchData changes every render, so
+   * useEffect([fetchData]) would re-run forever and keep setLoading(true) — skeleton never stops.
+   *
+   * Loading: set true when a fetch starts; set false only in finally, and only for the newest fetch.
+   */
+  const fetchData = useCallback(
+    async (role: FilterRole = filterRole) => {
       const params = role === 'all' ? {} : { role };
-      const { data } = await axios.get<RequestEntry[]>(`${API_BASE}/api/requests`, { params });
-      setRequests(data);
-    } catch (error) {
-      console.error(error);
-    } finally {
-      setLoading(false);
-    }
-  };
+      const url = `${API_BASE}/api/requests`;
+      const generation = ++fetchGenerationRef.current;
+
+      console.log('[Dashboard] fetching requests', { url, params, apiBase: API_BASE });
+
+      setLoading(true);
+
+      try {
+        const { data } = await axios.get<RequestEntry[]>(url, { params });
+        if (generation !== fetchGenerationRef.current) return;
+
+        const list = Array.isArray(data) ? data : [];
+        console.log('[Dashboard] response OK', {
+          count: list.length,
+          sample: list[0],
+        });
+        if (list.length > 0) {
+          setRequests(list);
+          setShowingSampleData(false);
+        } else {
+          const demo = fallbackForFilter(role);
+          setRequests(demo);
+          setShowingSampleData(true);
+          console.warn('[Dashboard] empty response — showing sample submissions');
+        }
+      } catch (error) {
+        if (generation !== fetchGenerationRef.current) return;
+
+        console.error('[Dashboard] fetch failed', error);
+        if (axios.isAxiosError(error)) {
+          console.error('[Dashboard] axios details', {
+            status: error.response?.status,
+            data: error.response?.data,
+            message: error.message,
+          });
+        }
+        const demo = fallbackForFilter(role);
+        setRequests(demo);
+        setShowingSampleData(true);
+        console.warn('[Dashboard] API error — showing sample submissions');
+      } finally {
+        if (generation === fetchGenerationRef.current) {
+          setLoading(false);
+        }
+      }
+    },
+    [filterRole],
+  );
 
   useEffect(() => {
-    fetchData();
-  }, []);
-
-  useEffect(() => {
-    fetchData(filterRole);
-  }, [fetchData, filterRole]);
+    void fetchData();
+  }, [fetchData]);
 
   // When a new request is created anywhere in the app, refresh
   // the current list so the dashboard stays in sync.
@@ -57,12 +150,13 @@ export default function DashboardPage() {
       }
 
       setRequests((prev) => {
-        // Avoid duplicates if the entry is already present.
         if (prev.some((r) => r.id === created.id)) {
           return prev;
         }
-        return [created, ...prev];
+        const withoutDemo = prev.filter((r) => !isFallbackEntry(r));
+        return [created, ...withoutDemo];
       });
+      setShowingSampleData(false);
     };
 
     window.addEventListener('mh-request-created', handleCreated as EventListener);
@@ -86,6 +180,16 @@ export default function DashboardPage() {
               Quickly scan who needs support, who is volunteering, and what kind of help is being
               requested. In a real NGO setup this page would sit in front of a lightweight CRM.
             </p>
+            {showingSampleData && (
+              <p
+                className="mt-3 max-w-xl rounded-xl border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-[11px] leading-relaxed text-amber-100 sm:text-xs"
+                role="status"
+              >
+                Showing <strong>sample submissions</strong> — the API returned no data or could not
+                be reached. Submit a real request from the home page after the backend is running to
+                replace these rows.
+              </p>
+            )}
           </div>
           <div className="flex flex-col items-end gap-2 text-xs text-slate-300">
             <div className="inline-flex items-center gap-2 rounded-full bg-slate-900/70 px-3 py-1">
@@ -140,7 +244,7 @@ export default function DashboardPage() {
           </div>
 
           {loading ? (
-            <div className="px-2 py-3 sm:px-4 sm:py-4">
+            <div className="px-2 py-3 sm:px-4 sm:py-4" aria-busy="true" aria-label="Loading submissions">
               <div className="mb-3 flex items-center justify-between gap-2 text-xs text-slate-400">
                 <span className="inline-flex items-center gap-2">
                   <span className="inline-flex h-2 w-2 animate-pulse rounded-full bg-sky-400" />
@@ -177,8 +281,7 @@ export default function DashboardPage() {
             </div>
           ) : requests.length === 0 ? (
             <div className="px-4 py-8 text-center text-xs text-slate-400 sm:text-sm">
-              No entries yet. Submit a few requests from the main page to see how the dashboard
-              behaves.
+              No entries to show for this filter. Try another filter or submit from the home page.
             </div>
           ) : (
             <div className="overflow-x-auto">

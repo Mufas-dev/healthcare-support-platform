@@ -1,88 +1,206 @@
 # Mini Healthcare Support Platform
 
-## Description
-
-A lightweight web app for NGOs that need a simple way to collect requests from **patients** and **volunteers**. Users submit a short form with their details and message; the system stores submissions and shows an **AI-style summary** so coordinators can scan requests faster. Built as a small full-stack demo suitable for internships and portfolio reviews.
-
-## Features
-
-- **Dual-role intake** — Patients and volunteers can register interest or ask for help through one shared form.
-- **Form validation & feedback** — Clear fields, loading states, and user feedback after submit.
-- **Coordinator-friendly view** — Dashboard-style listing of submissions with role filtering.
-- **Responsive UI** — Works on desktop and mobile; modern layout with dark mode support.
-- **Persistent storage** — Submissions saved on the server for later review (JSON file in development).
-
-## Tech Stack
-
-| Layer | Technologies |
-|--------|---------------|
-| **Frontend** | React, TypeScript, Vite |
-| **Styling** | Tailwind CSS, Lucide icons |
-| **API client** | Axios |
-| **Backend** | Node.js, Express |
-| **Data** | JSON file storage (`backend/data/requests.json`) |
-
-## AI Feature Explanation
-
-The app includes an **automatic message summary** step on every submission.
-
-**What it does:** After a user submits the form, the backend analyzes the free-text message (using keyword and pattern detection—for example mentions of fever, emergency, volunteer work, donations, or medicine). It then generates a **short, plain-language summary** that appears in the UI.
-
-**Why it matters for NGOs:** Raw messages can be long or unstructured. A one-line summary helps staff **triage faster**, spot urgent wording, and route requests without reading every full message first. The design is easy to extend later (e.g. swap the rule-based logic for a real LLM API) while staying transparent and inexpensive for a demo.
-
-**User experience:** The summary is shown after submit so users see immediate value; coordinators see the same structured signal in the dashboard.
-
-## How to Run Locally
-
-**Prerequisites:** Node.js (v18+ recommended) and npm.
-
-1. **Backend**
-
-   ```bash
-   cd backend
-   npm install
-   npm run dev
-   ```
-
-   API runs at `http://localhost:4000` (health check: `/api/health`).
-
-2. **Frontend** (new terminal)
-
-   ```bash
-   cd frontend
-   npm install
-   npm run dev
-   ```
-
-   Open the URL shown in the terminal (often `http://localhost:5173`).
-
-3. **Optional:** Create `frontend/.env` if you want to set the API explicitly:
-
-   ```bash
-   VITE_API_BASE=http://localhost:4000
-   ```
-
-   If omitted, the app defaults to `http://localhost:4000` for local development.
-
-## Live Demo
-
-**Live URL:** _Add your deployed link here (e.g. Vercel + Render)._  
-_Example: `https://your-app.vercel.app`_
-
-## Screenshots
-
-_Add 2–4 images here after deployment: landing page, form, summary after submit, dashboard._
-
-<!-- ![Landing](docs/screenshots/landing.png) -->
-
-## Future Improvements
-
-- Connect summaries to a **real LLM API** with safe prompts and rate limits.
-- **Authentication** for NGO staff and role-based access to submissions.
-- **Email or SMS notifications** for new high-priority requests.
-- Move storage from JSON files to a **database** (e.g. PostgreSQL) for production.
-- **Accessibility** pass (ARIA labels, keyboard flow) and automated tests.
+A lightweight full-stack web app for NGOs: **patients** and **volunteers** submit a form, the backend generates a short **AI-style summary** for triage, and a **dashboard** lists submissions with filters. Built for internships, assignments, and portfolio demos.
 
 ---
 
-_Built for NGO-style healthcare support workflows—simple, clear, and easy to extend._
+## Contents
+
+- [Features](#features)
+- [Tech stack](#tech-stack)
+- [Project structure](#project-structure)
+- [AI summary feature](#ai-summary-feature)
+- [Run locally](#run-locally)
+- [API & connection](#api--connection)
+- [Environment variables](#environment-variables)
+- [CORS](#cors)
+- [Deploy (Vercel + Render)](#deploy-vercel--render)
+- [Troubleshooting](#troubleshooting)
+- [Live demo & screenshots](#live-demo--screenshots)
+- [Future improvements](#future-improvements)
+
+---
+
+## Features
+
+- **Dual-role intake** — One form for patients (need help) and volunteers (offer help).
+- **AI-style summary** — Rule-based summary after each submit; priority hints for urgent wording.
+- **Submission card** — Confirms data and highlights **AI Generated Summary** after submit.
+- **Dashboard** — Lists requests, filter by role, optional **sample data** if the API is empty or unreachable (no infinite loading).
+- **FAQ chatbot** — Keyword-based demo assistant on the home page.
+- **UI** — Responsive layout, light/dark theme, Tailwind.
+- **Storage** — JSON file on the server (`backend/data/requests.json`; auto-created, gitignored).
+
+---
+
+## Tech stack
+
+| Layer | Technologies |
+|--------|---------------|
+| Frontend | React 19, TypeScript, Vite, React Router |
+| Styling | Tailwind CSS, Lucide icons, Framer Motion |
+| HTTP | Axios |
+| Backend | Node.js, Express |
+| Data | JSON file (`backend/data/requests.json`) |
+
+---
+
+## Project structure
+
+```
+backend/
+  index.js           # Express app, routes, CORS
+  generateSummary.js # Summary + urgency heuristics
+  package.json
+frontend/
+  src/
+    config/api.ts    # API base URL (VITE_API_BASE)
+    pages/           # Landing, Dashboard
+    components/      # SupportForm, SmartSummaryPanel, FAQChatbot
+  vercel.json        # SPA rewrites for React Router
+  .env.example
+```
+
+---
+
+## AI summary feature
+
+On each POST, `generateSummary(message)` returns **1–2 lines**: shortens long text and flags **priority** when words like *urgent*, *emergency*, or *help* appear. **Why it helps NGOs:** coordinators scan summaries first and respond faster; the full message stays stored. **Not a real LLM** — easy to swap for an API later.
+
+---
+
+## Run locally
+
+**Requirements:** Node.js **v18+** and npm.
+
+**1. Backend** (terminal 1)
+
+```bash
+cd backend
+npm install
+npm run dev
+```
+
+- Default URL: **`http://localhost:4000`**
+- Check: open **`http://localhost:4000/api/health`** → JSON with `"status":"ok"`.
+
+**2. Frontend** (terminal 2)
+
+```bash
+cd frontend
+npm install
+npm run dev
+```
+
+- Open the printed URL (usually **`http://localhost:5173`**).
+- The UI defaults to **`http://localhost:4000`** for API calls unless you override env (see below).
+
+**3. Optional env file**
+
+Copy `frontend/.env.example` to `frontend/.env.local` and set:
+
+```bash
+VITE_API_BASE=http://localhost:4000
+```
+
+Restart `npm run dev` after changing env files — Vite reads them at startup.
+
+---
+
+## API & connection
+
+| Method | Path | Description |
+|--------|------|-------------|
+| `GET` | `/api/health` | Liveness check |
+| `GET` | `/api/requests` | List submissions (optional query: `?role=patient` or `volunteer`) |
+| `POST` | `/api/requests` | Create submission (JSON body: `name`, `email`, `phone?`, `role`, `message`) |
+
+The frontend uses **`API_BASE`** from `frontend/src/config/api.ts`: `import.meta.env.VITE_API_BASE` with trailing slashes stripped, fallback **`http://localhost:4000`**.
+
+**Rule:** Backend must be running **before** you use the form or dashboard locally, unless you point `VITE_API_BASE` at a hosted API.
+
+---
+
+## Environment variables
+
+### Frontend (Vite)
+
+| Variable | Required | Description |
+|----------|----------|-------------|
+| `VITE_API_BASE` | No | Backend origin, **no trailing slash** (default `http://localhost:4000`) |
+
+Set in **Vercel** (or `.env.local` locally). Rebuild the frontend after changes.
+
+### Backend (Node / Render)
+
+| Variable | Required | Description |
+|----------|----------|-------------|
+| `PORT` | No | Listen port (Render sets this; local default **4000**) |
+| `ALLOWED_ORIGINS` | No | Comma-separated browser origins for strict CORS. If **unset**, all origins are allowed (simplest for demos). |
+
+Example:
+
+```bash
+ALLOWED_ORIGINS=https://your-app.vercel.app,http://localhost:5173
+```
+
+---
+
+## CORS
+
+The API uses the **`cors`** package with explicit `GET`, `POST`, and `OPTIONS`, and headers `Content-Type` and `Accept`.
+
+- **No `ALLOWED_ORIGINS`** → any frontend origin can call the API (typical for local dev + quick deploys).
+- **`ALLOWED_ORIGINS` set** → only listed origins succeed in the browser.
+
+---
+
+## Deploy (Vercel + Render)
+
+1. **Render — backend**  
+   New **Web Service** → same repo → **Root Directory:** `backend` → Build: `npm install` → Start: `npm start` → copy URL (e.g. `https://your-api.onrender.com`).  
+   Test: `https://your-api.onrender.com/api/health`.
+
+2. **Vercel — frontend**  
+   Import repo → **Root Directory:** `frontend` → add **`VITE_API_BASE`** = your Render URL (no trailing slash) for Production (and Preview if needed) → deploy.
+
+3. **Optional:** On Render, set **`ALLOWED_ORIGINS`** to your Vercel URL(s).
+
+Free Render tiers **sleep** when idle; first request after sleep may take **~30–60 seconds**.
+
+`frontend/vercel.json` rewrites to `index.html` so **`/dashboard`** works on refresh.
+
+---
+
+## Troubleshooting
+
+| Problem | What to check |
+|---------|----------------|
+| Dashboard spins or shows only samples | Is the backend up? Visit `/api/health`. Correct **`VITE_API_BASE`** (Network tab should not show `localhost` in production). |
+| CORS errors in browser | If using `ALLOWED_ORIGINS`, include the **exact** page origin (scheme + host, no path). Or remove allowlist for testing. |
+| Wrong port | Backend: `PORT` or default **4000**. Frontend config must match (`VITE_API_BASE`). |
+| Env not applied (Vite) | Restart dev server; on Vercel, **redeploy** after changing env. |
+| “Maximum update depth” (older builds) | Dashboard fetch is memoized with `useCallback`; pull latest `DashboardPage.tsx`. |
+
+---
+
+## Live demo & screenshots
+
+**Live URL:** _your Vercel deployment_  
+**API:** _same as `VITE_API_BASE` (e.g. Render URL)_
+
+**Screenshots:** _Add 2–4 images: landing + form, summary after submit, dashboard._
+
+---
+
+## Future improvements
+
+- Real **LLM** integration with guardrails and rate limits.
+- **Auth** for staff and role-based access.
+- **Email/SMS** for high-priority items.
+- **Database** instead of JSON for production.
+- Stronger **a11y** and automated tests.
+
+---
+
+_Built for NGO-style healthcare support — clear, demo-friendly, and easy to extend._

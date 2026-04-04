@@ -143,9 +143,12 @@ export default function FAQChatbot({ contextSummary }: Props) {
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const idCounterRef = useRef(0);
 
+  const lastMessageId = messages[messages.length - 1]?.id ?? '';
+  // Scroll when a new message row appears or typing finishes — not on every keystroke of the
+  // simulated bot reply (that would re-run this effect dozens of times per second).
   useEffect(() => {
     scrollRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
-  }, [messages, isTyping]);
+  }, [lastMessageId, isTyping]);
 
   useEffect(() => {
     return () => {

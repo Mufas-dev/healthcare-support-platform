@@ -3,6 +3,7 @@ import { CheckCircle2, Loader2, Mail, Phone, Sparkles, User } from 'lucide-react
 import { useState } from 'react';
 import type { ChangeEvent, FormEvent } from 'react';
 import toast from 'react-hot-toast';
+import { API_BASE } from '../config/api';
 
 export type Role = 'patient' | 'volunteer';
 
@@ -13,8 +14,6 @@ export interface SupportRequestPayload {
   role: Role;
   message: string;
 }
-
-const API_BASE = import.meta.env.VITE_API_BASE || 'http://localhost:4000';
 
 interface ApiResponse {
   entry: {
