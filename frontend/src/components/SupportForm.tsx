@@ -4,8 +4,51 @@ import { useState } from 'react';
 import type { ChangeEvent, FormEvent } from 'react';
 import toast from 'react-hot-toast';
 import { API_BASE } from '../config/api';
+import type { TriagePriority } from '../types/triage';
 
 export type Role = 'patient' | 'volunteer';
+
+function priorityBadgeClass(p: TriagePriority) {
+  switch (p) {
+    case 'HIGH':
+      return 'bg-red-600 text-white ring-2 ring-red-500/50';
+    case 'MEDIUM':
+      return 'bg-amber-400 text-amber-950 ring-2 ring-amber-500/50 dark:bg-amber-500 dark:text-amber-950';
+    case 'LOW':
+    default:
+      return 'bg-emerald-600 text-white ring-2 ring-emerald-500/40';
+  }
+}
+
+function priorityCardAccent(p: TriagePriority) {
+  switch (p) {
+    case 'HIGH':
+      return {
+        ring: 'from-red-600 via-red-500 to-rose-600 shadow-red-500/25',
+        inner: 'bg-red-50/95 dark:bg-slate-950/95',
+        label: 'text-red-700 dark:text-red-300',
+        text: 'text-red-900 dark:text-red-100',
+        iconBg: 'bg-red-600',
+      };
+    case 'MEDIUM':
+      return {
+        ring: 'from-amber-500 via-amber-400 to-yellow-500 shadow-amber-500/20',
+        inner: 'bg-amber-50/95 dark:bg-slate-950/95',
+        label: 'text-amber-800 dark:text-amber-300',
+        text: 'text-amber-950 dark:text-amber-50',
+        iconBg: 'bg-amber-500',
+      };
+    case 'LOW':
+    default:
+      return {
+        ring: 'from-sky-500 via-emerald-400 to-emerald-600 shadow-sky-500/10',
+        inner: 'bg-white/95 dark:bg-slate-950/95',
+        label: 'text-sky-700 dark:text-sky-300',
+        text: 'text-slate-900 dark:text-slate-100',
+        iconBg: 'bg-sky-600 dark:bg-sky-500',
+      };
+  }
+}
 
 export interface SupportRequestPayload {
   name: string;
@@ -24,13 +67,16 @@ interface ApiResponse {
     role: Role;
     message: string;
     summary?: string;
+    priority?: TriagePriority;
     createdAt: string;
   };
   summary: string;
+  priority: TriagePriority;
 }
 
 interface Props {
-  onSummaryReceived?: (summary: string) => void;
+  /** Fired after a successful submit so the side panel can mirror API triage output. */
+  onSummaryReceived?: (payload: { summary: string; priority: TriagePriority }) => void;
 }
 
 export default function SupportForm({ onSummaryReceived }: Props) {
@@ -65,9 +111,10 @@ export default function SupportForm({ onSummaryReceived }: Props) {
       toast.success('Support request captured');
       setLastSubmission(data.entry);
       setLastSummaryText(data.summary);
-      if (onSummaryReceived) {
-        onSummaryReceived(data.summary);
-      }
+      onSummaryReceived?.({
+        summary: data.summary,
+        priority: (data.priority ?? 'LOW') as TriagePriority,
+      });
       window.dispatchEvent(
         new CustomEvent('mh-request-created', {
           detail: data.entry,
@@ -85,7 +132,8 @@ export default function SupportForm({ onSummaryReceived }: Props) {
     }
   };
 
-  const isPrioritySummary = lastSummaryText?.includes('PRIORITY') ?? false;
+  const triagePriority: TriagePriority = (lastSubmission?.priority ?? 'LOW') as TriagePriority;
+  const accent = priorityCardAccent(triagePriority);
 
   return (
     <div className="space-y-8">
@@ -233,11 +281,20 @@ export default function SupportForm({ onSummaryReceived }: Props) {
           className="space-y-5 border-t border-slate-200 pt-8 dark:border-slate-700/80"
           aria-live="polite"
         >
-          <div className="flex items-center justify-center gap-2 text-emerald-600 dark:text-emerald-400 sm:justify-start">
-            <CheckCircle2 className="h-5 w-5 shrink-0" aria-hidden />
-            <span className="text-sm font-semibold text-slate-900 dark:text-slate-100">
-              Submission received
-            </span>
+          <div className="flex flex-col items-center gap-2 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex items-center justify-center gap-2 text-emerald-600 dark:text-emerald-400 sm:justify-start">
+              <CheckCircle2 className="h-5 w-5 shrink-0" aria-hidden />
+              <span className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+                Submission received
+              </span>
+            </div>
+            <p className="text-center text-[11px] text-slate-500 dark:text-slate-400 sm:text-right">
+              <span className="font-medium text-slate-600 dark:text-slate-300">Submitted at: </span>
+              {new Date(lastSubmission.createdAt).toLocaleString(undefined, {
+                dateStyle: 'medium',
+                timeStyle: 'short',
+              })}
+            </p>
           </div>
 
           <div className="rounded-2xl border border-slate-200 bg-slate-50/80 p-5 dark:border-slate-700/80 dark:bg-slate-950/50 sm:p-6">
@@ -297,39 +354,30 @@ export default function SupportForm({ onSummaryReceived }: Props) {
           </div>
 
           <div
-            className={`relative overflow-hidden rounded-2xl p-[1px] ${
-              isPrioritySummary
-                ? 'bg-gradient-to-br from-amber-400 via-orange-500 to-red-500 shadow-lg shadow-amber-500/15'
-                : 'bg-gradient-to-br from-sky-500 via-sky-400 to-emerald-500 shadow-lg shadow-sky-500/10'
-            }`}
+            className={`relative overflow-hidden rounded-2xl bg-gradient-to-br p-[1px] shadow-lg ${accent.ring}`}
           >
-            <div
-              className={`rounded-[15px] p-5 sm:p-6 ${
-                isPrioritySummary
-                  ? 'bg-amber-50/95 dark:bg-slate-950/95'
-                  : 'bg-white/95 dark:bg-slate-950/95'
-              }`}
-            >
+            <div className={`rounded-[15px] p-5 sm:p-6 ${accent.inner}`}>
               <div className="mb-3 flex flex-wrap items-center gap-2">
-                <span className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-sky-600 text-white shadow-md dark:bg-sky-500">
+                <span
+                  className={`inline-flex h-8 w-8 items-center justify-center rounded-lg text-white shadow-md ${accent.iconBg}`}
+                >
                   <Sparkles className="h-4 w-4" aria-hidden />
                 </span>
-                <div>
-                  <p className="text-[11px] font-bold uppercase tracking-[0.15em] text-sky-700 dark:text-sky-300">
+                <div className="min-w-0 flex-1">
+                  <p className={`text-[11px] font-bold uppercase tracking-[0.15em] ${accent.label}`}>
                     AI Generated Summary
                   </p>
-                  <p className="text-[11px] text-slate-600 dark:text-slate-500">
-                    Same briefing your coordinator sees for faster triage
+                  <p className="mt-1 text-[11px] text-slate-600 dark:text-slate-500">
+                    Simulated intelligent assistant output (keyword triage, not a live LLM).
                   </p>
                 </div>
+                <span
+                  className={`inline-flex shrink-0 rounded-full px-3 py-1 text-[11px] font-bold uppercase tracking-wide ${priorityBadgeClass(triagePriority)}`}
+                >
+                  Priority: {triagePriority}
+                </span>
               </div>
-              <p
-                className={`whitespace-pre-line text-sm font-medium leading-relaxed ${
-                  isPrioritySummary
-                    ? 'text-amber-950 dark:text-amber-100'
-                    : 'text-slate-900 dark:text-slate-100'
-                }`}
-              >
+              <p className={`whitespace-pre-line text-sm font-medium leading-relaxed ${accent.text}`}>
                 {lastSummaryText}
               </p>
             </div>

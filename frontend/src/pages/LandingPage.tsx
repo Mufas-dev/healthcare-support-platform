@@ -3,7 +3,10 @@ import SupportForm from '../components/SupportForm';
 import SmartSummaryPanel from '../components/SmartSummaryPanel';
 
 export default function LandingPage() {
-  const [lastSummary, setLastSummary] = useState<string | null>(null);
+  const [liveSummary, setLiveSummary] = useState<{
+    text: string | null;
+    priority: 'HIGH' | 'MEDIUM' | 'LOW';
+  }>({ text: null, priority: 'LOW' });
 
   return (
     <div className="mx-auto flex w-full max-w-2xl flex-col items-center px-1 sm:px-2">
@@ -20,11 +23,18 @@ export default function LandingPage() {
       </header>
 
       <div className="w-full rounded-2xl border border-slate-200/90 bg-white/90 p-6 shadow-xl shadow-slate-900/5 backdrop-blur-sm dark:border-slate-700/80 dark:bg-slate-900/75 dark:shadow-black/40 sm:p-8 sm:rounded-3xl">
-        <SupportForm onSummaryReceived={setLastSummary} />
+        <SupportForm
+          onSummaryReceived={({ summary, priority }) =>
+            setLiveSummary({ text: summary, priority })
+          }
+        />
       </div>
 
       <div className="mt-10 w-full max-w-2xl">
-        <SmartSummaryPanel contextSummary={lastSummary} />
+        <SmartSummaryPanel
+          contextSummary={liveSummary.text}
+          contextPriority={liveSummary.priority}
+        />
       </div>
     </div>
   );

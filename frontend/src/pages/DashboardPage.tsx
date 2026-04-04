@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Activity, Clock3, Filter, Mail, Phone } from 'lucide-react';
 import type { Role } from '../components/SupportForm';
 import { API_BASE } from '../config/api';
+import { sortByPriorityThenDate, type TriagePriority } from '../types/triage';
 
 interface RequestEntry {
   id: string;
@@ -12,6 +13,7 @@ interface RequestEntry {
   role: Role;
   message: string;
   summary?: string;
+  priority?: TriagePriority;
   createdAt: string;
 }
 
@@ -20,7 +22,7 @@ type FilterRole = 'all' | Role;
 const FALLBACK_ID_PREFIX = 'fallback-';
 
 /** Shown when the API errors or returns no rows so the dashboard is never empty or stuck. */
-const FALLBACK_REQUESTS: RequestEntry[] = [
+const FALLBACK_REQUESTS: RequestEntry[] = sortByPriorityThenDate([
   {
     id: `${FALLBACK_ID_PREFIX}john-doe`,
     name: 'John Doe',
@@ -28,8 +30,8 @@ const FALLBACK_REQUESTS: RequestEntry[] = [
     phone: '+91 98765 41101',
     role: 'patient',
     message: 'I need help with fever',
-    summary:
-      'Patient seeking guidance on fever symptoms. Full message on file for coordinator follow-up.',
+    summary: 'Patient reports health symptoms and may need medical guidance.',
+    priority: 'MEDIUM',
     createdAt: new Date(Date.now() - 2 * 60 * 60 * 1000).toISOString(),
   },
   {
@@ -38,9 +40,9 @@ const FALLBACK_REQUESTS: RequestEntry[] = [
     email: 'jane.smith@email.com',
     phone: '+91 98765 41102',
     role: 'volunteer',
-    message: 'I can help with weekend check-in calls for elderly patients in my area.',
-    summary:
-      'Volunteer offering phone support on weekends. Full message on file for coordinator follow-up.',
+    message: 'I want to volunteer for weekend check-in calls for elderly patients in my area.',
+    summary: 'Volunteer is offering help and support.',
+    priority: 'LOW',
     createdAt: new Date(Date.now() - 5 * 60 * 60 * 1000).toISOString(),
   },
   {
@@ -50,11 +52,11 @@ const FALLBACK_REQUESTS: RequestEntry[] = [
     phone: '',
     role: 'volunteer',
     message: 'We can organize medicine pickup in the downtown area for patients who cannot travel.',
-    summary:
-      'Group offering logistics / medicine pickup support. Full message on file for coordinator follow-up.',
+    summary: 'General support request submitted.',
+    priority: 'LOW',
     createdAt: new Date(Date.now() - 26 * 60 * 60 * 1000).toISOString(),
   },
-];
+]);
 
 function isFallbackEntry(entry: RequestEntry) {
   return entry.id.startsWith(FALLBACK_ID_PREFIX);
@@ -63,6 +65,29 @@ function isFallbackEntry(entry: RequestEntry) {
 function fallbackForFilter(role: FilterRole): RequestEntry[] {
   if (role === 'all') return FALLBACK_REQUESTS;
   return FALLBACK_REQUESTS.filter((r) => r.role === role);
+}
+
+/** Legacy rows may lack `priority`; infer from message for badge + sort. */
+function entryPriority(e: RequestEntry): TriagePriority {
+  if (e.priority === 'HIGH' || e.priority === 'MEDIUM' || e.priority === 'LOW') {
+    return e.priority;
+  }
+  const m = e.message || '';
+  if (/\b(emergency|urgent)\b/i.test(m)) return 'HIGH';
+  if (/\b(fever|pain)\b/i.test(m)) return 'MEDIUM';
+  return 'LOW';
+}
+
+function priorityBadgeClass(p: TriagePriority) {
+  switch (p) {
+    case 'HIGH':
+      return 'bg-red-500/25 text-red-200 ring-1 ring-red-400/50';
+    case 'MEDIUM':
+      return 'bg-amber-500/20 text-amber-200 ring-1 ring-amber-400/45';
+    case 'LOW':
+    default:
+      return 'bg-emerald-500/15 text-emerald-200 ring-1 ring-emerald-400/35';
+  }
 }
 
 export default function DashboardPage() {
@@ -101,10 +126,10 @@ export default function DashboardPage() {
           sample: list[0],
         });
         if (list.length > 0) {
-          setRequests(list);
+          setRequests(sortByPriorityThenDate(list));
           setShowingSampleData(false);
         } else {
-          const demo = fallbackForFilter(role);
+          const demo = sortByPriorityThenDate(fallbackForFilter(role));
           setRequests(demo);
           setShowingSampleData(true);
           console.warn('[Dashboard] empty response — showing sample submissions');
@@ -120,7 +145,7 @@ export default function DashboardPage() {
             message: error.message,
           });
         }
-        const demo = fallbackForFilter(role);
+        const demo = sortByPriorityThenDate(fallbackForFilter(role));
         setRequests(demo);
         setShowingSampleData(true);
         console.warn('[Dashboard] API error — showing sample submissions');
@@ -154,7 +179,7 @@ export default function DashboardPage() {
           return prev;
         }
         const withoutDemo = prev.filter((r) => !isFallbackEntry(r));
-        return [created, ...withoutDemo];
+        return sortByPriorityThenDate([created, ...withoutDemo]);
       });
       setShowingSampleData(false);
     };
@@ -178,7 +203,9 @@ export default function DashboardPage() {
             </h1>
             <p className="mt-2 max-w-xl text-xs text-slate-300 sm:text-sm">
               Quickly scan who needs support, who is volunteering, and what kind of help is being
-              requested. In a real NGO setup this page would sit in front of a lightweight CRM.
+              requested. <strong className="text-slate-200">HIGH</strong> priority (urgent/emergency)
+              appears first, then <strong className="text-slate-200">MEDIUM</strong>, then{' '}
+              <strong className="text-slate-200">LOW</strong>, newest first within each band.
             </p>
             {showingSampleData && (
               <p
@@ -296,7 +323,7 @@ export default function DashboardPage() {
                       {item.name.charAt(0)}
                     </div>
                     <div>
-                      <div className="flex items-center gap-2">
+                      <div className="flex flex-wrap items-center gap-2">
                         <span className="font-semibold">{item.name}</span>
                         <span
                           className={`inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide ${
@@ -306,6 +333,11 @@ export default function DashboardPage() {
                           }`}
                         >
                           {item.role}
+                        </span>
+                        <span
+                          className={`inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide ${priorityBadgeClass(entryPriority(item))}`}
+                        >
+                          {entryPriority(item)}
                         </span>
                       </div>
                       <p className="mt-0.5 line-clamp-2 text-[11px] text-slate-400 sm:hidden">
@@ -330,14 +362,23 @@ export default function DashboardPage() {
                   <div className="hidden text-xs text-slate-200 sm:block">
                     {item.summary ? (
                       <div className="space-y-2">
-                        <p className="text-[10px] font-semibold uppercase tracking-wide text-sky-300/90">
-                          AI Generated Summary
-                        </p>
+                        <div className="flex flex-wrap items-center gap-2">
+                          <p className="text-[10px] font-semibold uppercase tracking-wide text-sky-300/90">
+                            AI Generated Summary
+                          </p>
+                          <span
+                            className={`rounded-full px-2 py-0.5 text-[9px] font-bold uppercase ${priorityBadgeClass(entryPriority(item))}`}
+                          >
+                            Priority: {entryPriority(item)}
+                          </span>
+                        </div>
                         <p
                           className={`line-clamp-3 whitespace-pre-line leading-relaxed ${
-                            item.summary.includes('PRIORITY')
-                              ? 'text-amber-100'
-                              : 'text-slate-200'
+                            entryPriority(item) === 'HIGH'
+                              ? 'font-semibold text-red-200'
+                              : entryPriority(item) === 'MEDIUM'
+                                ? 'text-amber-100'
+                                : 'text-slate-200'
                           }`}
                         >
                           {item.summary}

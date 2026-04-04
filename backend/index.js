@@ -2,7 +2,7 @@ const express = require('express');
 const cors = require('cors');
 const fs = require('fs');
 const path = require('path');
-const { generateSummary } = require('./generateSummary');
+const { generateAISummary } = require('./generateAISummary');
 
 const app = express();
 const PORT = process.env.PORT || 4000;
@@ -14,6 +14,34 @@ if (!fs.existsSync(DATA_DIR)) {
   fs.mkdirSync(DATA_DIR, { recursive: true });
 }
 
+function inferPriorityFromMessage(msg) {
+  const m = String(msg || '');
+  if (/\b(emergency|urgent)\b/i.test(m)) return 'HIGH';
+  if (/\b(fever|pain)\b/i.test(m)) return 'MEDIUM';
+  return 'LOW';
+}
+
+/** Backfill priority for older rows (before priority field existed). */
+function normalizeRequest(r) {
+  if (r.priority === 'HIGH' || r.priority === 'MEDIUM' || r.priority === 'LOW') {
+    return r;
+  }
+  if (r.summaryUrgent) {
+    return { ...r, priority: 'HIGH' };
+  }
+  return { ...r, priority: inferPriorityFromMessage(r.message) };
+}
+
+function sortRequestsForDashboard(rows) {
+  const order = { HIGH: 0, MEDIUM: 1, LOW: 2 };
+  return rows.slice().sort((a, b) => {
+    const pa = order[a.priority] ?? 2;
+    const pb = order[b.priority] ?? 2;
+    if (pa !== pb) return pa - pb;
+    return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
+  });
+}
+
 function readRequests() {
   try {
     if (!fs.existsSync(DATA_FILE)) {
@@ -22,8 +50,6 @@ function readRequests() {
     const raw = fs.readFileSync(DATA_FILE, 'utf-8');
     let parsed = JSON.parse(raw);
 
-    // Seed a few demo entries if the store is empty so the dashboard
-    // looks populated the first time the app is opened.
     if (!Array.isArray(parsed) || parsed.length === 0) {
       const now = Date.now();
       const m1 =
@@ -32,6 +58,9 @@ function readRequests() {
         'I can volunteer 4–5 hours a week for phone check-ins with elderly patients in the city.';
       const m3 =
         'We are a small local group willing to help with medicine pick-ups and basic logistics for patients.';
+      const s1 = generateAISummary(m1);
+      const s2 = generateAISummary(m2);
+      const s3 = generateAISummary(m3);
       parsed = [
         {
           id: 'sample-' + (now - 3 * 60 * 60 * 1000),
@@ -40,7 +69,8 @@ function readRequests() {
           phone: '+91 98765 00001',
           role: 'patient',
           message: m1,
-          summary: generateSummary(m1),
+          summary: s1.summary,
+          priority: s1.priority,
           createdAt: new Date(now - 3 * 60 * 60 * 1000).toISOString(),
         },
         {
@@ -50,7 +80,8 @@ function readRequests() {
           phone: '+91 98765 00002',
           role: 'volunteer',
           message: m2,
-          summary: generateSummary(m2),
+          summary: s2.summary,
+          priority: s2.priority,
           createdAt: new Date(now - 2 * 60 * 60 * 1000).toISOString(),
         },
         {
@@ -60,17 +91,16 @@ function readRequests() {
           phone: '',
           role: 'volunteer',
           message: m3,
-          summary: generateSummary(m3),
+          summary: s3.summary,
+          priority: s3.priority,
           createdAt: new Date(now - 60 * 60 * 1000).toISOString(),
         },
       ];
       writeRequests(parsed);
     }
 
-    // Always return newest entries first.
-    return parsed
-      .slice()
-      .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+    const normalized = parsed.map(normalizeRequest);
+    return sortRequestsForDashboard(normalized);
   } catch (e) {
     console.error('Failed to read requests file:', e);
     return [];
@@ -113,7 +143,8 @@ app.get('/api/requests', (req, res) => {
   const role = req.query.role;
   const all = readRequests();
   const filtered = role ? all.filter((r) => r.role === role) : all;
-  res.json(filtered);
+  const sorted = sortRequestsForDashboard(filtered);
+  res.json(sorted);
 });
 
 app.post('/api/requests', (req, res) => {
@@ -123,8 +154,8 @@ app.post('/api/requests', (req, res) => {
     return res.status(400).json({ error: 'Name, email, role and message are required.' });
   }
 
-  const all = readRequests();
-  const summary = generateSummary(message);
+  const createdAt = new Date().toISOString();
+  const { summary, priority } = generateAISummary(message);
   const entry = {
     id: Date.now().toString(),
     name,
@@ -133,13 +164,15 @@ app.post('/api/requests', (req, res) => {
     role,
     message,
     summary,
-    createdAt: new Date().toISOString(),
+    priority,
+    createdAt,
   };
 
+  const all = readRequests();
   all.unshift(entry);
-  writeRequests(all);
+  writeRequests(sortRequestsForDashboard(all));
 
-  res.status(201).json({ entry, summary });
+  res.status(201).json({ entry, summary, priority });
 });
 
 app.listen(PORT, () => {
@@ -151,4 +184,3 @@ app.listen(PORT, () => {
     console.log('  CORS: all browser origins allowed (set ALLOWED_ORIGINS to restrict)');
   }
 });
-

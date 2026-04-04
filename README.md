@@ -52,7 +52,7 @@ A lightweight full-stack web app for NGOs: **patients** and **volunteers** submi
 ```
 backend/
   index.js           # Express app, routes, CORS
-  generateSummary.js # Summary + urgency heuristics
+  generateAISummary.js # Simulated AI triage: summary + HIGH/MEDIUM/LOW priority
   package.json
 frontend/
   src/
@@ -67,7 +67,7 @@ frontend/
 
 ## AI summary feature
 
-On each POST, `generateSummary(message)` returns **1–2 lines**: shortens long text and flags **priority** when words like *urgent*, *emergency*, or *help* appear. **Why it helps NGOs:** coordinators scan summaries first and respond faster; the full message stays stored. **Not a real LLM** — easy to swap for an API later.
+On each POST, `generateAISummary(message)` returns **`{ summary, priority }`** with `priority` of **HIGH** (emergency/urgent), **MEDIUM** (fever/pain), or **LOW** (else). Keyword-driven summary lines (e.g. 🚨 for emergencies); long messages get a clipped second line. The dashboard **sorts HIGH first**, then MEDIUM, then LOW (newest first within each band). **`createdAt`** timestamps every request. **Not a real LLM** — production-like triage simulation for demos.
 
 ---
 
